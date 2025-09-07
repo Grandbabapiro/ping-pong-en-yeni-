@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Arcade Top Oyunu</title>
+<style>
+  body {
+    margin: 0;
+    overflow: hidden;
+    font-family: 'Courier New', monospace;
+    background: #110000;
+    color: white;
+  }
+  #menu {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    text-align: center;
+  }
+  button {
+    display: block;
+    margin: 10px auto;
+    padding: 10px 20px;
+    font-size: 18px;
+    cursor: pointer;
+    background: #330000;
+    color: #FFD700;
+    border: 2px solid #FF0000;
+    border-radius: 8px;
+  }
+  #asaf {
+    position: absolute;
+    top: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 24px;
+    color: #FFD700;
+    text-shadow: 2px 2px #FF0000;
+    display: none;
+  }
+  canvas {
+    display: block;
+    margin: 0 auto;
+    background: none;
+  }
+</style>
+</head>
+<body>
+
+<div id="menu">
+  <h1>Arcade Top Oyunu</h1>
+  <button onclick="startGame('score')">1. Skora Göre</button>
+  <button onclick="startGame('easy')">2. Kolay</button>
+  <button onclick="startGame('medium')">3. Orta</button>
+  <button onclick="startGame('hard')">4. Zor</button>
+  <button onclick="startGame('demon')">5. Demon</button>
+</div>
+
+<div id="asaf">Asaf Battal</div>
+<canvas id="game"></canvas>
+
+<script>
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+// Top ve parçacıklar
+let ball = { x: canvas.width/2, y: canvas.height/2, radius: 20, dx: 0, dy: 0 };
+let particles = [];
+
+// Raketler
+let paddleHeight = 100;
+let paddleWidth = 10;
+let player = { x: 50, y: canvas.height/2 - paddleHeight/2, speed: 7 };
+let bot = { x: canvas.width - 60, y: canvas.height/2 - paddleHeight/2, speed: 7 };
+
+// Oyun durumu
+let score = 0;
+let levelMode = 'easy'; // default
+let gameStarted = false;
+
+// Partikül ve top çizimi
+function createParticles() {
+  if(levelMode === 'demon'){
+    for(let i=0; i<3; i++){
+      particles.push({
+        x: ball.x + (Math.random()*ball.radius*2 - ball.radius),
+        y: ball.y + (Math.random()*ball.radius*2 - ball.radius),
+        radius: Math.random()*5+2,
+        dx: (Math.random()-0.5)*4,
+        dy: (Math.random()-1.5)*4,
+        alpha: 1
+      });
+    }
+  }
+}
+
+function drawParticles() {
+  for(let i = particles.length-1; i>=0; i--){
+    let p = particles[i];
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.radius, 0, Math.PI*2);
+    ctx.fillStyle = `rgba(255,${Math.floor(Math.random()*150)},0,${p.alpha})`;
+    ctx.fill();
+    p.x += p.dx;
+    p.y += p.dy;
+    p.alpha -= 0.03;
+    if(p.alpha <= 0) particles.splice(i,1);
+  }
+}
+
+function drawBall() {
+  let gradient = ctx.createRadialGradient(ball.x, ball.y, 5, ball.x, ball.y, ball.radius);
+  gradient.addColorStop(0, 'yellow');
+  gradient.addColorStop(0.5, 'orange');
+  gradient.addColorStop(1, levelMode === 'demon' ? 'red' : 'white');
+  ctx.fillStyle = gradient;
+  ctx.beginPath();
+  ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI*2);
+  ctx.fill();
+  createParticles();
+}
+
+function drawPaddle(p, color='white') {
+  ctx.fillStyle = color;
+  ctx.fillRect(p.x, p.y, paddleWidth, paddleHeight);
+}
+
+let lavaOffset = 0;
+function drawBackground() {
+  if(levelMode === 'demon'){
+    let grd = ctx.createLinearGradient(0, lavaOffset, canvas.width, canvas.height+lavaOffset);
+    grd.addColorStop(0, '#440000');
+    grd.addColorStop(0.5, '#ff3300');
+    grd.addColorStop(1, '#220000');
+    ctx.fillStyle = grd;
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+    lavaOffset += 1;
+    if(lavaOffset > canvas.height) lavaOffset = 0;
+  } else {
+    ctx.fillStyle = '#110000';
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+  }
+}
+
+// Seviye ayarları
+function setLevel(mode){
+  levelMode = mode;
+  switch(mode){
+    case 'easy':
+      ball.dx = 5; ball.dy = 5; bot.speed = 5; break;
+    case 'medium':
+      ball.dx = 7; ball.dy = 7; bot.speed = 7; break;
+    case 'hard':
+      ball.dx = 9; ball.dy = 9; bot.speed = 9; break;
+    case 'demon':
+      ball.dx = 12; ball.dy = 12; bot.speed = 12; break;
+    case 'score':
+      ball.dx = 5; ball.dy = 5; bot.speed = 5; break;
+  }
+}
+
+function startGame(mode){
+  document.getElementById('menu').style.display = 'none';
+  document.getElementById('asaf').style.display = 'block';
+  setLevel(mode);
+  gameStarted = true;
+}
+
+// Bot hareketi ve skor tablosu
+function update() {
+  if(!gameStarted) return;
+  drawBackground();
+  drawBall();
+  drawParticles();
+  drawPaddle(player);
+  drawPaddle(bot, levelMode==='demon'?'red':'white');
+
+  // Top hareketi
+  ball.x += ball.dx;
+  ball.y += ball.dy;
+
+  // Duvar kontrolü
+  if(ball.y - ball.radius < 0 || ball.y + ball.radius > canvas.height) ball.dy *= -1;
+
+  // Raket çarpışması
+  if(ball.x - ball.radius <= player.x + paddleWidth &&
+     ball.y >= player.y && ball.y <= player.y + paddleHeight){ 
+       ball.dx *= -1; score++; 
+       if(levelMode==='score') adjustLevelByScore();
+     }
+
+  if(ball.x + ball.radius >= bot.x &&
+     ball.y >= bot.y && ball.y <= bot.y + paddleHeight) ball.dx *= -1;
+
+  // Klavye kontrol (W/S)
+  document.onkeydown = (e) => {
+    if(e.key === 'w' && player.y > 0) player.y -= player.speed;
+    if(e.key === 's' && player.y < canvas.height - paddleHeight) player.y += player.speed;
+  };
+
+  // Fare kontrolü
+  document.onmousemove = (e) => {
+    let mouseY = e.clientY;
+    player.y = mouseY - paddleHeight / 2;
+    if (player.y < 0) player.y = 0;
+    if (player.y > canvas.height - paddleHeight) player.y = canvas.height - paddleHeight;
+  };
+
+  // Bot hareketi
+  if(bot.y + paddleHeight/2 < ball.y) bot.y += Math.min(bot.speed, ball.y - (bot.y + paddleHeight/2));
+  if(bot.y + paddleHeight/2 > ball.y) bot.y -= Math.min(bot.speed, (bot.y + paddleHeight/2) - ball.y);
+
+  requestAnimationFrame(update);
+}
+
+// Skora göre seviye ayarı
+function adjustLevelByScore(){
+  if(score <= 30) setLevel('easy');
+  else if(score <= 60) setLevel('medium');
+  else if(score <= 100) setLevel('hard');
+  else setLevel('demon');
+}
+
+update();
+</script>
+
+</body>
+</html>
